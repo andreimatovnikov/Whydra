@@ -154,7 +154,6 @@ See the [provenance inventory](docs/CODE_PROVENANCE.md) for third-party licenses
 You can see how Whydra compares with other causal discovery libraries in the
 [CPU benchmarks](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/riki-rai-v021-tables-2-4-2026-12-08)
 and [CUDA benchmarks](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/tag/cuda-benchmark-evidence-20261208).
-Both report runtime and peak memory use on graphs with 10 to 500 nodes.
 
 ## Citation
 
