@@ -10,6 +10,8 @@
 [![Documentation](https://img.shields.io/badge/docs-guides%20%26%20API-blue)](https://sb-ai-lab.github.io/Whydra/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 [![Website: whydra.ai](https://img.shields.io/badge/whydra.ai-006145)](https://whydra.ai/)
+[![CPU bench](https://img.shields.io/badge/CPU-bench-blue)](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks)
+[![CUDA bench](https://img.shields.io/badge/CUDA-bench-006145)](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks)
 
 Whydra learns causal graphs from tabular data and time series. Selected algorithms
 support parallel execution and background knowledge.
@@ -146,3 +148,15 @@ Vladimir Kocheshkov. See the [full contributor list](CONTRIBUTORS.md).
 
 Whydra's original code is licensed under the [Apache License, Version 2.0](LICENSE).
 See the [provenance inventory](docs/CODE_PROVENANCE.md) for third-party licenses and attributions.
+
+## Benchmarking
+
+You can see how Whydra compares with other causal discovery libraries in the
+[CPU benchmarks](https://github.com/Causal-Fin-AI/whydra-classical-cd-benchmarks/releases/tag/riki-rai-v021-tables-2-4-2026-12-08)
+and [CUDA benchmarks](https://github.com/Causal-Fin-AI/whydra-classical-cd-cuda-benchmarks/releases/tag/cuda-benchmark-evidence-20261208).
+
+## Citation
+
+```
+﻿soon
+```
