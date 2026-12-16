@@ -1,7 +1,7 @@
 """Evaluate beta distribution functions for outcome generation and ground truth."""
 
 import numpy as np
-from scipy import special
+from scipy import optimize, special
 
 _LANCZOS_G = 7.0
 _LANCZOS = (
@@ -39,6 +39,29 @@ def betaln(a, b) -> np.ndarray:
     return gammaln(a) + gammaln(b) - gammaln(np.add(a, b))
 
 
+def _betaincinv_upper(a, b, value, out, where) -> None:
+    """Evaluate upper-tail quantiles, refining inconsistent SciPy 1.10 results."""
+    if hasattr(special, "betainccinv"):
+        special.betainccinv(a, b, 1.0 - value, out=out, where=where)
+        return
+
+    special.betaincinv(a, b, value, out=out, where=where)
+    direct = out.copy()
+    special.betaincinv(b, a, 1.0 - value, out=out, where=where)
+    np.subtract(1.0, out, out=out, where=where)
+    refine = where & ~np.isclose(direct, out, rtol=1e-12, atol=1e-15)
+    for index in np.flatnonzero(refine):
+        ai, bi = float(a.flat[index]), float(b.flat[index])
+        qi = float((1.0 - value).flat[index])
+        out.flat[index] = optimize.brentq(
+            lambda x, ai=ai, bi=bi, qi=qi: special.betainc(bi, ai, 1.0 - x) - qi,
+            0.0,
+            1.0,
+            xtol=np.nextafter(0.0, 1.0),
+            rtol=4.0 * np.finfo(np.float64).eps,
+        )
+
+
 def _beta_values(a, b, value, *, inverse, lnb=None) -> np.ndarray:
     a, b, value = np.broadcast_arrays(
         np.asarray(a, dtype=np.float64),
@@ -51,8 +74,20 @@ def _beta_values(a, b, value, *, inverse, lnb=None) -> np.ndarray:
     out = np.where(value >= 1.0, 1.0, 0.0)
     positive = (a > 0.0) & (b > 0.0)
     interior = (value > 0.0) & (value < 1.0)
-    evaluate = special.betaincinv if inverse else special.betainc
-    evaluate(a, b, value, out=out, where=positive & interior)
+    evaluate = positive & interior
+    if inverse:
+        lower = evaluate & (value <= 0.5)
+        upper = evaluate & (value > 0.5)
+        special.betaincinv(a, b, value, out=out, where=lower)
+        _betaincinv_upper(a, b, value, out, upper)
+    else:
+        special.betainc(a, b, value, out=out, where=evaluate)
+        upper = evaluate & (out > 0.5)
+        if hasattr(special, "betaincc"):
+            special.betaincc(a, b, value, out=out, where=upper)
+        else:
+            special.betainc(b, a, 1.0 - value, out=out, where=upper)
+        np.subtract(1.0, out, out=out, where=upper)
 
     if not np.all(positive):
         support = (value >= 0.0) & (value <= 1.0)

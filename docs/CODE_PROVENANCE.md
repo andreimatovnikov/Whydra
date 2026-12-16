@@ -11,8 +11,10 @@ third-party license notices. `THIRD_PARTY_LICENSES/README.md` lists the notices.
 The RAI implementation is based on `LearnStructRAI` and the
 `MixedGraph` and `PDAG` graph primitives from Intel Labs causality-lab.
 Whydra adapted them to its graph representation and conditional
-independence tests with parallel execution. `THIRD_PARTY_LICENSES/Apache-2.0.txt`
-contains the Intel Labs causality-lab license.
+independence tests with parallel execution. The final reorientation also
+differs: Whydra skips a v-structure or an orientation rule that would close a
+directed cycle, as PC-stable does, so the CPDAG stays acyclic.
+`THIRD_PARTY_LICENSES/Apache-2.0.txt` contains the Intel Labs causality-lab license.
 
 [Whydra implementation](../whydra/algorithms/standalone/rai_algo.py) &middot;
 [Intel Labs reference source and license](https://github.com/IntelLabs/causality-lab/tree/36625da6eeef059e36dab2b4467235a036136b76)

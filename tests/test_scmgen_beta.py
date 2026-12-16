@@ -25,6 +25,19 @@ def test_beta_matches_high_precision_reference(a, b, x, cdf):
     np.testing.assert_allclose(betaincinv(a, b, cdf), x, rtol=2e-13, atol=0)
 
 
+def test_beta_quantile_upper_tail():
+    """Reference obtained by independently inverting the CDF at 65-digit precision."""
+    got = betaincinv(0.001, 9999.0, 1.0 - 1e-12)
+    np.testing.assert_allclose(got, 0.00177825863413228, rtol=2e-13, atol=0)
+
+
+def test_beta_cdf_upper_tail():
+    """The analytic survival function is 2 asin(sqrt(1 - x)) / pi."""
+    x = np.nextafter(1.0, 0.0)
+    survival = (2.0 / np.pi) * np.arcsin(np.sqrt(1.0 - x))
+    np.testing.assert_allclose(betainc(0.5, 0.5, x), 1.0 - survival, rtol=2e-13, atol=0)
+
+
 @pytest.mark.parametrize("fn", [betainc, betaincinv])
 def test_beta_broadcast_and_float64(fn):
     a = np.array([[1], [2], [4]], dtype=np.int32)

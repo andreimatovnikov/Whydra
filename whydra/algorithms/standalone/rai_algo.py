@@ -48,15 +48,21 @@ class _PDAG:
     Internally, ``_graph[node][DIRECTED]`` is the set of parents of node and
     ``_graph[node][UNDIRECTED]`` is the set of its undirected neighbors. Operations
     follow the reference using the same ``set`` operations because iteration order affects the result.
+
+    With ``prevent_cycles=True``, the orientation rules skip an orientation
+    that would close a directed cycle, as PC-stable's Meek rules do. The
+    reference has no such check. The learner sets it only for the final CPDAG.
     """
 
-    def __init__(self, nodes_set: set[int]):
+    def __init__(self, nodes_set: set[int], prevent_cycles: bool = False):
         """Create an empty PDAG on the given set of nodes.
 
         :param nodes_set: Set of graph nodes.
+        :param prevent_cycles: Make the orientation rules skip orientations that would close a directed cycle.
         """
         self._graph: dict[int, dict[str, set[int]]] = {}
         self.nodes_set = nodes_set
+        self.prevent_cycles = prevent_cycles
         self.create_empty_graph(self.nodes_set)
         self.orientation_rules = {
             1: self.orient_by_rule_1,
@@ -263,6 +269,64 @@ class _PDAG:
             target_node
         )  # Remove the undirected endpoint.
 
+    def has_directed_path(self, source_node: int, target_node: int) -> bool:
+        """Check for a directed path source_node --> ... --> target_node.
+
+        Only one-way edges count. A bidirected edge marks an orientation
+        conflict, not a direction, so it does not extend a path.
+
+        :param source_node: First node of the path.
+        :param target_node: Last node of the path.
+        :return: True if such a path exists.
+        """
+        graph = self._graph
+        visited = {target_node}
+        stack = [target_node]
+        while stack:
+            node = stack.pop()
+            for parent in graph[node][DIRECTED]:
+                if parent in visited or node in graph[parent][DIRECTED]:
+                    continue
+                if parent == source_node:
+                    return True
+                visited.add(parent)
+                stack.append(parent)
+        return False
+
+    def closes_cycle(self, source_node: int, target_node: int) -> bool:
+        """Check whether orienting source_node --> target_node would close a directed cycle.
+
+        The orientation adds a one-way edge only when neither node is yet a
+        parent of the other. It then closes a cycle if target_node already
+        reaches source_node. Repeating an orientation changes nothing, and
+        orienting against an existing arrow makes a bidirected edge.
+
+        :param source_node: Source node.
+        :param target_node: Target node.
+        :return: True if the orientation would close a directed cycle.
+        """
+        if (
+            source_node in self._graph[target_node][DIRECTED]
+            or target_node in self._graph[source_node][DIRECTED]
+        ):
+            return False
+        return self.has_directed_path(target_node, source_node)
+
+    def orient_edge_by_rule(self, source_node: int, target_node: int) -> bool:
+        """Orient source_node --> target_node as an orientation rule concluded.
+
+        With ``prevent_cycles``, leave the edge unchanged if the orientation
+        would close a directed cycle.
+
+        :param source_node: Source node.
+        :param target_node: Target node.
+        :return: True if the edge was oriented.
+        """
+        if self.prevent_cycles and self.closes_cycle(source_node, target_node):
+            return False
+        self.orient_edge(source_node, target_node)
+        return True
+
     def delete_directed_edge(self, source_node: int, target_node: int) -> None:
         """Remove the directed edge source_node --> target_node.
 
@@ -354,6 +418,8 @@ class _PDAG:
     def orient_by_rule_1(self, en_nodes: set[int]) -> bool:
         """Apply R1: Z --> X --- Y with Z and Y nonadjacent implies X --> Y.
 
+        With ``prevent_cycles``, X --- Y stays undirected if X --> Y would close a directed cycle.
+
         :param en_nodes: Set of nodes.
         :return: True if the graph changed.
         """
@@ -365,15 +431,16 @@ class _PDAG:
             for node_x in x_nodes:  # Check every undirected edge incident to Y.
                 for node_z in self.parents(node_x):
                     if not self.is_connected(node_z, node_y):
-                        self.orient_edge(
+                        graph_modified |= self.orient_edge_by_rule(
                             source_node=node_x, target_node=node_y
                         )  # Orient X --> Y.
-                        graph_modified = True
-                        break  # X --> Y is now oriented. Move on to the next X --- Y.
+                        break  # X --- Y is decided. Move on to the next X --- Y.
         return graph_modified
 
     def orient_by_rule_2(self, en_nodes: set[int]) -> bool:
         """Apply R2: X --> Z --> Y and X --- Y imply X --> Y.
+
+        With ``prevent_cycles``, X --- Y stays undirected if X --> Y would close a directed cycle.
 
         :param en_nodes: Set of nodes.
         :return: True if the graph changed.
@@ -385,13 +452,16 @@ class _PDAG:
                 z_nodes = self.parents(node_y)  # Parents connected by directed edges.
                 for node_z in z_nodes:
                     if node_x in self.parents(node_z):
-                        self.orient_edge(source_node=node_x, target_node=node_y)
-                        graph_modified = True
+                        graph_modified |= self.orient_edge_by_rule(
+                            source_node=node_x, target_node=node_y
+                        )
                         break
         return graph_modified
 
     def orient_by_rule_3(self, en_nodes: set[int]) -> bool:
         """Apply R3: X --- W --> Y, X --- Z --> Y, W and Z nonadjacent, and X --- Y imply X --> Y.
+
+        With ``prevent_cycles``, X --- Y stays undirected if X --> Y would close a directed cycle.
 
         :param en_nodes: Set of nodes.
         :return: True if the graph changed.
@@ -407,13 +477,16 @@ class _PDAG:
                 for node_w, node_z in combinations(wz_nodes_of_x, 2):
                     if self.is_connected(node_w, node_z):
                         continue  # Skip adjacent W and Z.
-                    self.orient_edge(source_node=node_x, target_node=node_y)
-                    graph_modified = True
+                    graph_modified |= self.orient_edge_by_rule(
+                        source_node=node_x, target_node=node_y
+                    )
                     break
         return graph_modified
 
     def orient_by_rule_4(self, en_nodes: set[int]) -> bool:
         """Apply R4: W --> Z --> Y, X --- Z, X --- W, W and Y nonadjacent, and X --- Y imply X --> Y.
+
+        With ``prevent_cycles``, X --- Y stays undirected if X --> Y would close a directed cycle.
 
         :param en_nodes: Set of nodes.
         :return: True if the graph changed.
@@ -432,8 +505,9 @@ class _PDAG:
                         self.undirected_neighbors(node_x)
                     )
                     if len(w_nodes) > 0:
-                        self.orient_edge(source_node=node_x, target_node=node_y)
-                        graph_updated = True
+                        graph_updated |= self.orient_edge_by_rule(
+                            source_node=node_x, target_node=node_y
+                        )
                         break
         return graph_updated
 
@@ -675,8 +749,12 @@ class _SpeculativeMemo:
 class RAIStableLearner:
     """Port IntelLabs causality-lab's LearnStructRAI to Whydra's graph primitives.
 
-    Sequential mode matches the reference bit for bit. Parallel mode
-    (``n_jobs > 1``) speeds up only the CI tests and leaves the result unchanged.
+    Sequential mode matches the reference bit for bit except in the final
+    orientation. Where the reference would close a directed cycle there or
+    give an edge arrows at both ends, Whydra skips that orientation, as
+    PC-stable does, so the CPDAG stays acyclic. The skeleton, separating sets
+    and CI tests are unchanged. Parallel mode (``n_jobs > 1``) speeds up only
+    the CI tests and leaves the result unchanged.
     """
 
     cg: CausalGraph
@@ -783,8 +861,13 @@ class RAIStableLearner:
         raise ValueError(msg)
 
     def _re_orient_skeleton(self) -> None:
-        """Reset edge directions and reorient the skeleton using the final parents for v-structures, then R1–R3."""
-        cpdag_final = _PDAG(self.graph.nodes_set)
+        """Reset edge directions and reorient the skeleton using the final parents for v-structures, then R1–R3.
+
+        Unlike the reference, a v-structure is oriented as a whole or not at
+        all, as in PC-stable. It is skipped if an arrow would point against an
+        existing arrow or close a directed cycle, so the CPDAG stays acyclic.
+        """
+        cpdag_final = _PDAG(self.graph.nodes_set, prevent_cycles=True)
         for node in self.graph.nodes_set:
             connected_nodes_set = self.graph.parents(
                 node
@@ -798,11 +881,18 @@ class RAIStableLearner:
         for node in self.graph.nodes_set:
             parents_set = self.graph.parents(node)
             for parent_i, parent_j in combinations(parents_set, 2):
-                if not self.graph.is_connected(parent_i, parent_j):
-                    cpdag_final.orient_edge(
-                        source_node=parent_i, target_node=node
-                    )  # Orient the v-structure.
-                    cpdag_final.orient_edge(source_node=parent_j, target_node=node)
+                if self.graph.is_connected(parent_i, parent_j):
+                    continue
+                if any(
+                    node in cpdag_final.parents(parent)
+                    or cpdag_final.closes_cycle(parent, node)
+                    for parent in (parent_i, parent_j)
+                ):
+                    continue  # An arrow would oppose an earlier arrow or close a cycle.
+                cpdag_final.orient_edge(
+                    source_node=parent_i, target_node=node
+                )  # Orient the v-structure.
+                cpdag_final.orient_edge(source_node=parent_j, target_node=node)
 
         cpdag_final.maximally_orient_pattern(
             (1, 2, 3)

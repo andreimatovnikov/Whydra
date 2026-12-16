@@ -205,6 +205,11 @@ RAI follows the recursive search scheme and checks whether results
 computed in parallel are still applicable. RAI raises
 ``NotImplementedError`` if you pass unsupported background knowledge.
 
+RAI returns an acyclic CPDAG. Its final orientation skips a v-structure
+or a rule orientation that would close a directed cycle, as PC-stable
+does. The Intel Labs reference has no such check. Only edge directions
+can differ from the reference; the skeleton and separating sets are the same.
+
 `RAI paper <https://jmlr.org/papers/v10/yehezkel09a.html>`_ ·
 `GFCI paper <https://proceedings.mlr.press/v52/ogarrio16.html>`_
 

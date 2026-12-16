@@ -273,7 +273,7 @@ class JPCMCIplus(JointSearch):
         self.observed_context_parents = self._found_parents(
             contexts["graph"],
             self.space_context_nodes + self.time_context_nodes,
-            self.system_nodes + self._contexts,
+            self.system_nodes,
         )
         self.all_lagged_parents = {
             j: [node for node in lagged[j] if node[0] not in self.time_context_nodes]
