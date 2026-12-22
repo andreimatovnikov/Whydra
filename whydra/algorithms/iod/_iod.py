@@ -415,6 +415,7 @@ class IOD:
         prune=True,
         ci_combination="fisher",
         constraint_prune=True,
+        literal_tail=False,
     ):
         if stage2_mode not in ("stable", "sequential", "max_p"):
             raise ValueError("Invalid stage2_mode")
@@ -422,6 +423,7 @@ class IOD:
         self.check_consistency = bool(check_consistency)
         self.prune = bool(prune)
         self.constraint_prune = bool(constraint_prune)
+        self.literal_tail = literal_tail
         if ci_combination not in ("fisher", "homogeneous_pool"):
             raise ValueError("Invalid CI combination")
         self.ci_combination = ci_combination
@@ -501,6 +503,7 @@ class IOD:
                 use_remedges=self.use_remedges,
                 prune=self.prune,
                 constraint_prune=self.constraint_prune,
+                literal_tail=self.literal_tail,
             )
             self.pags_ = self.result_["pags"]
             self.representatives_ = self.result_["representatives"]

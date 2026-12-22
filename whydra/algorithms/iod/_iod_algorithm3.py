@@ -258,13 +258,12 @@ def orientation_branches(g, stats=None, tick=lambda: None):
     yield from visit(g.copy())
 
 
-def mag_representative(pag):
+def mag_representative(pag, *, literal_tail=False):
     """Construct a MAG using Zhang (2007), Lemma 4, then simplicial elimination.
 
-    Correction to literal Algorithm 3 line 18 (Tillman & Spirtes 2011):
-    use a directed completion for tail-circle edges. Blindly using tails means a
-    circle-circle component may introduce an arrowhead into an undirected edge.
-    See the six-node selection-MAG regression in test_iod_paper_audit.py.
+    With literal_tail, apply Algorithm 3 line 18 as printed. Otherwise
+    complete tail-circle edges as directed edges to avoid introducing an
+    undirected edge incident to an arrowhead.
     """
     g = pag.copy()
     circle: dict[str, set[str]] = {v: set() for v in g.nodes}
@@ -274,9 +273,9 @@ def mag_representative(pag):
             circle[a].add(b)
             circle[b].add(a)
         elif x == CIRCLE:
-            g.set_endpoint(a, b, ARROW if y == TAIL else TAIL)
+            g.set_endpoint(a, b, ARROW if not literal_tail and y == TAIL else TAIL)
         elif y == CIRCLE:
-            g.set_endpoint(b, a, ARROW if x == TAIL else TAIL)
+            g.set_endpoint(b, a, ARROW if not literal_tail and x == TAIL else TAIL)
     while circle:
         v = next(
             (
@@ -402,6 +401,7 @@ def iod_algorithm3(
     prune=True,
     constraint_prune=True,
     first_only=False,
+    literal_tail=False,
 ):
     """Direct PAG search; supports selection effects (as in the paper).
 
@@ -526,7 +526,7 @@ def iod_algorithm3(
                 tick()
                 if {t for t in triples if collider(j, *t)} != selected:
                     continue
-                rep = mag_representative(j)
+                rep = mag_representative(j, literal_tail=literal_tail)
                 if rep is None or not MAGView(rep).is_mag():
                     stats["invalid_representatives"] += 1
                     continue

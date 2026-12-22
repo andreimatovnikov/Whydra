@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from itertools import combinations
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from whydra.algorithms.graph_core import GeneralGraph
@@ -122,6 +122,7 @@ class StandaloneIOD:
     def __init__(
         self,
         *,
+        profile: Literal["default", "paper_2011"] = "default",
         alpha: float = 0.05,
         indep_test: str = "fisherz",
         ci_backend: str = "whydra",
@@ -133,6 +134,27 @@ class StandaloneIOD:
         self.status_: str = "unfitted"
         self.diagnostics_: dict[str, Any] = {}
         self.model_: IOD | None = None
+        if profile not in ("default", "paper_2011"):
+            raise ValueError("profile must be default or paper_2011")
+        self.profile = profile
+        if profile == "paper_2011":
+            if indep_test != "fisherz":
+                raise ValueError("paper_2011 requires indep_test='fisherz'")
+            settings: dict[str, Any] = {
+                "ci_combination": "fisher",
+                "stage2_mode": "sequential",
+                "use_remedges": True,
+                "enforce_all_ci": False,
+                "check_consistency": False,
+                "prune": False,
+                "constraint_prune": False,
+            }
+            for name, value in settings.items():
+                if name in iod_options and iod_options[name] != value:
+                    raise ValueError(f"paper_2011 requires {name}={value!r}")
+            iod_options.update(settings)
+        if "literal_tail" in iod_options:
+            raise ValueError("Choose profile instead of literal_tail")
         if n_jobs != 1:
             raise NotImplementedError("Parallel full IOD not implemented")
         if ci_backend not in ("whydra", "native"):
@@ -158,7 +180,12 @@ class StandaloneIOD:
                 if self.ci_backend == "whydra"
                 else fisher_z_test
             )
-            self.model_ = IOD(alpha=self.alpha, local_test=test, **self.iod_options)
+            self.model_ = IOD(
+                alpha=self.alpha,
+                local_test=test,
+                literal_tail=self.profile == "paper_2011",
+                **self.iod_options,
+            )
             self.model_.fit(datasets)
             self.graphs_ = [to_whydra_graph(p) for p in self.model_.pags_]
             self.status_ = self.model_.status_
@@ -175,7 +202,9 @@ class StandaloneIOD:
         finally:
             self.diagnostics_ = dict(getattr(self.model_, "diagnostics_", {}))
             self.diagnostics_.update(
-                adapter_status=self.status_, ci_backend=self.ci_backend
+                adapter_status=self.status_,
+                ci_backend=self.ci_backend,
+                profile=self.profile,
             )
         return self
 
