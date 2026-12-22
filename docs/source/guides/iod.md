@@ -54,3 +54,31 @@ Defaults are eight variables, one million search states, a cooperative 120-secon
 Adapted from the project's standalone IOD v0.3.6 Python handoff. The method follows [Tillman and Spirtes (2011), Algorithms 2 and 3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf). The default skeleton search uses stable deletions. The small regression uses sequential deletions.
 
 Run `python -m pytest -q tests/iod/test_public_example_v035.py`. For the Bang and Didelez four-variable example, the observed sets are ABC and BCD. The only observed independence is B independent of C given A. Independent enumeration of four-node MAGs gives eight PAGs. The test compares the exact endpoint sets with pruning enabled and disabled. This fixture does not establish general correctness or reproduce the 2011 benchmark.
+
+## Replaying the 2011 pseudocode
+
+Use the samples above to select the paper profile explicitly.
+
+```python
+paper = StandaloneIOD(profile="paper_2011", alpha=0.05)
+candidates = paper.run(samples)
+print(paper.diagnostics_["profile"], len(candidates))  # paper_2011 28
+```
+
+This profile uses Fisher-Z and Fisher's combination of eligible p-values
+(Algorithm 1), sequential edge removal with sorted variable names and
+PossSep refinement (Algorithm 2), and RemEdges with both optional pruning
+passes disabled (Algorithm 3). The preliminary consistency check and extra
+all-CI filter are off. Conflicting options raise ValueError.
+
+For Algorithm 3 line 18 the profile replaces a lone circle by a tail when
+constructing a representative. This can produce an invalid MAG, which the
+final checks reject. The default profile instead completes tail-circle
+edges as directed edges and uses stable skeleton deletion and pruning.
+Results may differ. Both profiles retain deterministic traversal, checks
+for impossible orientations and connectivity, and the same resource limits.
+An interrupted run does not establish that the solution set is empty.
+
+This option reproduces algorithm choices, not the paper's simulation
+environment, seeds or benchmark results. For 14 variables, explicitly set
+`max_nodes=14` and plan for a potentially expensive search.
