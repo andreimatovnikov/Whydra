@@ -16,6 +16,7 @@ output. Start with the practical examples for your first run.
    guides/api-behavior
    guides/cpu-performance
    guides/scmgen
+   guides/iod
 
 .. toctree::
    :maxdepth: 1
