@@ -8,7 +8,6 @@ from whydra.algorithms.iod._iod import IOD, Endpoint, MixedGraph, fisher_z_test
 from whydra.algorithms.iod._iod_whydra import (
     StandaloneIOD,
     WhydraLocalCI,
-    evaluate_whydra,
     from_whydra_graph,
     from_whydra_matrix,
     to_whydra_graph,
@@ -40,7 +39,10 @@ def test_offline():
 
 
 def test_live():
-    from whydra.evaluation.metrics import calculate_metrics
+    from whydra.evaluation.metrics import (
+        calculate_metrics,
+        compute_metrics_from_endpoint_matrices,
+    )
 
     for a, b in product([1, 2, 3], repeat=2):
         g = MixedGraph(["A", "B", "C"])
@@ -82,37 +84,30 @@ def test_live():
     assert {p.matrix.tobytes() for p in native.pags_} == {
         p.matrix.tobytes() for p in actual.pags_
     }
-    pooled_native = StandaloneIOD(
-        ci_backend="native", ci_combination="homogeneous_pool"
-    ).fit(inputs)
-    pooled_whydra = StandaloneIOD(
-        ci_backend="whydra", ci_combination="homogeneous_pool"
-    ).fit(inputs)
-    assert pooled_native.status_ == pooled_whydra.status_
-    assert {p.matrix.tobytes() for p in pooled_native.pags_} == {
-        p.matrix.tobytes() for p in pooled_whydra.pags_
-    }
-    print(
-        "Homogeneous pool: native/Whydra parity",
-        pooled_whydra.status_,
-        len(pooled_whydra.pags_),
-        "PAG",
-    )
+    for backend in ("native", "whydra"):
+        optimized = StandaloneIOD(profile="optimized", ci_backend=backend).fit(inputs)
+        assert optimized.status_ == "ok"
+        assert {p.matrix.tobytes() for p in optimized.pags_} == {
+            p.matrix.tobytes() for p in native.pags_
+        }
     target = true_pag(dag)
-    rows = evaluate_whydra(target, actual.graphs_)
-    defined = rows.adj_f1_defined.astype(bool)
-    assert np.allclose(rows.loc[defined, "adj_f1"], rows.loc[defined, "iod_adj_f1"])
-    scores = calculate_metrics(
-        to_whydra_graph(target), actual.graphs_[0], truth_kind="pag", pag_proxy=False
-    )
-    assert scores["SHD"] == rows.iloc[0]["SHD"]
-    assert scores["metric_mode"] == "pag"
+    for graph in actual.graphs_:
+        scores = calculate_metrics(
+            to_whydra_graph(target), graph, truth_kind="pag", pag_proxy=False
+        )
+        row = compute_metrics_from_endpoint_matrices(
+            to_whydra_matrix(target),
+            to_whydra_matrix(from_whydra_graph(graph), target.nodes),
+        )
+        assert scores["SHD"] == row["SHD"]
+        assert scores["metric_mode"] == "pag"
+        assert np.isclose(scores["adj_f1"], row["adj_f1"])
     g = MixedGraph(["A", "B"])
     g.add_edge("A", "B", Endpoint.TAIL, Endpoint.ARROW)
     h = MixedGraph(["A", "B"])
     h.add_edge("A", "B", Endpoint.ARROW, Endpoint.TAIL)
-    row = evaluate_whydra(g, [h]).iloc[0]
+    row = compute_metrics_from_endpoint_matrices(
+        to_whydra_matrix(g), to_whydra_matrix(h)
+    )
     assert row["SHD"] == 1
-    assert row["iod_endpoint_shd"] == 2
-    assert evaluate_whydra(g, []).empty
-    print("Live Whydra integration tests passed")
+    assert np.count_nonzero(g.matrix != h.matrix) == 2

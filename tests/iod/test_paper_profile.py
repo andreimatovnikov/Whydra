@@ -14,6 +14,9 @@ def test_paper_profile():
     frames = split_frames(demo_frames()[1], ["ABC", "BCD", "CDE"])
     paper = StandaloneIOD(profile="paper_2011").fit(frames)
     default = StandaloneIOD().fit(frames)
+    optimized = StandaloneIOD(profile="optimized").fit(frames)
+    assert default.diagnostics_["profile"] == "paper_2011"
+    assert {pag_key(g) for g in paper.pags_} == {pag_key(g) for g in optimized.pags_}
     assert paper.status_ == "ok"
     assert paper.diagnostics_["profile"] == "paper_2011"
     assert paper.diagnostics_["ci_combination"] == "fisher"
@@ -21,8 +24,8 @@ def test_paper_profile():
     assert not paper.diagnostics_["prune"]
     assert not paper.diagnostics_["constraint_prune"]
     assert paper.diagnostics_["skeletons"] == 256
-    assert default.diagnostics_["stage2_mode"] == "stable"
-    assert default.diagnostics_["prune"]
+    assert optimized.diagnostics_["stage2_mode"] == "stable"
+    assert optimized.diagnostics_["prune"]
     assert len(paper.graphs_) == 28
     assert {pag_key(g) for g in paper.pags_} == {pag_key(g) for g in default.pags_}
 
@@ -51,7 +54,7 @@ def test_paper_budget():
     ],
 )
 def test_incompatible_options(options):
-    with pytest.raises(ValueError, match="paper_2011 requires"):
+    with pytest.raises(ValueError, match=r"paper_2011 (requires|does not support)"):
         StandaloneIOD(profile="paper_2011", **options)
 
 
@@ -66,3 +69,16 @@ def test_single_circle_line_18(a, b):
     assert literal.endpoint(b, a) == Endpoint.TAIL
     assert default.endpoint(b, a) == Endpoint.ARROW
     assert graph.endpoint(b, a) == Endpoint.CIRCLE
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"ci_combination": "homogeneous_pool"},
+        {"stage2_mode": "max_p"},
+        {"enforce_all_ci": True},
+    ],
+)
+def test_optimized_rejects_removed_options(options):
+    with pytest.raises(ValueError, match="optimized"):
+        StandaloneIOD(profile="optimized", **options)

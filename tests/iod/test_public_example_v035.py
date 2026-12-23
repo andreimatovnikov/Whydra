@@ -9,7 +9,7 @@ from whydra.algorithms.iod._iod_search import pag_key
 from .test_independent_4nodes import QUERY_INDEX, IndependentCI, Q, V, as_key, census
 
 
-def test_public_example_v035():
+def test_four_node_example():
     scopes = ["ABC", "BCD"]
     sig = 1 << QUERY_INDEX[1, 2, 1]
     mask = sum(
@@ -34,13 +34,9 @@ def test_public_example_v035():
             max_states=500000,
             timeout_seconds=30,
             constraint_prune=opt,
+            prune=opt,
+            literal_tail=not opt,
         )
         candidates = r["pags"]
         assert isinstance(candidates, list)
         assert {pag_key(g) for g in candidates} == expected
-        print(
-            "Published example:",
-            "v035" if opt else "legacy search",
-            len(candidates),
-            "PAGs; exact independent equality",
-        )

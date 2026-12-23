@@ -24,7 +24,7 @@ def test_contract():
             "max_nodes": 8,
             "max_states": 2_000_000,
             "timeout_seconds": 15,
-            "stage2_mode": "stable",
+            "profile": "optimized",
             "check_consistency": True,
         }
         args.update(opts)
@@ -49,7 +49,7 @@ def test_contract():
 def test_partial_results_are_separate_and_reset():
     inputs = split_frames(demo_frames()[1], ["ABC", "BCD", "CDE"])
     originals = [df.copy(deep=True) for df in inputs]
-    model = StandaloneIOD(max_states=500)
+    model = StandaloneIOD(profile="optimized", max_states=500)
     with pytest.raises(TimeoutError, match="budget"):
         model.run(inputs)
     assert model.status_ == "partial_pag"
