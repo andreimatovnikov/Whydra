@@ -1,4 +1,4 @@
-"""Optional Whydra bridge; the complete IOD v0.3 search is unchanged."""
+"""Whydra interface for IOD."""
 
 from __future__ import annotations
 
@@ -12,7 +12,6 @@ import numpy as np
 import pandas as pd
 
 from ._iod import IOD, Endpoint, MixedGraph, fisher_z_test
-from ._iod_reference import structural_metrics
 
 
 def _names(names):
@@ -122,7 +121,7 @@ class StandaloneIOD:
     def __init__(
         self,
         *,
-        profile: Literal["default", "paper_2011"] = "default",
+        profile: Literal["paper_2011", "optimized"] = "paper_2011",
         alpha: float = 0.05,
         indep_test: str = "fisherz",
         ci_backend: str = "whydra",
@@ -134,35 +133,33 @@ class StandaloneIOD:
         self.status_: str = "unfitted"
         self.diagnostics_: dict[str, Any] = {}
         self.model_: IOD | None = None
-        if profile not in ("default", "paper_2011"):
-            raise ValueError("profile must be default or paper_2011")
+        if profile not in ("paper_2011", "optimized"):
+            raise ValueError("profile must be paper_2011 or optimized")
         self.profile = profile
-        if profile == "paper_2011":
-            if indep_test != "fisherz":
-                raise ValueError("paper_2011 requires indep_test='fisherz'")
-            settings: dict[str, Any] = {
-                "ci_combination": "fisher",
-                "stage2_mode": "sequential",
-                "use_remedges": True,
-                "enforce_all_ci": False,
-                "check_consistency": False,
-                "prune": False,
-                "constraint_prune": False,
-            }
-            for name, value in settings.items():
-                if name in iod_options and iod_options[name] != value:
-                    raise ValueError(f"paper_2011 requires {name}={value!r}")
-            iod_options.update(settings)
-        if "literal_tail" in iod_options:
-            raise ValueError("Choose profile instead of literal_tail")
+        paper = profile == "paper_2011"
+        if paper and indep_test != "fisherz":
+            raise ValueError("paper_2011 requires indep_test='fisherz'")
+        settings: dict[str, Any] = {
+            "stage2_mode": "sequential" if paper else "stable",
+            "prune": not paper,
+            "constraint_prune": not paper,
+        }
+        if paper:
+            settings["check_consistency"] = False
+        for name, value in settings.items():
+            if name in iod_options and iod_options[name] != value:
+                raise ValueError(f"{profile} requires {name}={value!r}")
+            iod_options.pop(name, None)
+        allowed = {"max_nodes", "max_states", "timeout_seconds", "check_consistency"}
+        for name in iod_options.keys() - allowed:
+            raise ValueError(f"{profile} does not support {name}")
+        iod_options.update(settings)
         if n_jobs != 1:
             raise NotImplementedError("Parallel full IOD not implemented")
         if ci_backend not in ("whydra", "native"):
             raise ValueError("ci_backend must be whydra or native")
         if ci_backend == "native" and indep_test != "fisherz":
             raise ValueError("Native backend supports only fisherz")
-        if "local_test" in iod_options:
-            raise ValueError("Choose ci_backend instead of local_test")
         self.alpha, self.indep_test, self.ci_backend = alpha, indep_test, ci_backend
         self.ci_cache_size, self.iod_options = ci_cache_size, dict(iod_options)
 
@@ -223,32 +220,3 @@ class StandaloneIOD:
     def pags_(self) -> list[MixedGraph]:
         """Return complete internal PAGs for diagnostics."""
         return self.model_.pags_ if self.model_ is not None else []
-
-
-def evaluate_whydra(truth_pag, candidates):
-    """PAG-vs-PAG metrics from Whydra itself, plus namespaced local supplements.
-
-    Empty candidate lists stay empty; missing results are not edgeless graphs.
-    No implicit conversion to CPDAG; caller supplies comparable reference PAG.
-    """
-    from whydra.evaluation.metrics import compute_metrics_from_endpoint_matrices
-
-    if not isinstance(truth_pag, MixedGraph):
-        truth_pag = from_whydra_graph(truth_pag)
-    names = truth_pag.nodes
-    target = to_whydra_matrix(truth_pag, names)
-    rows = []
-    for i, candidate in enumerate(candidates):
-        g = (
-            candidate
-            if isinstance(candidate, MixedGraph)
-            else from_whydra_graph(candidate)
-        )
-        native = compute_metrics_from_endpoint_matrices(
-            target, to_whydra_matrix(g, names)
-        )
-        extra = structural_metrics(truth_pag, g)
-        rows.append(
-            {"candidate_id": i, **native, **{"iod_" + k: v for k, v in extra.items()}}
-        )
-    return pd.DataFrame(rows)

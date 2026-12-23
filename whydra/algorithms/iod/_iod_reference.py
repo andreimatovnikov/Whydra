@@ -1,6 +1,5 @@
-"""Small-graph reference search for IOD; not the optimized Algorithm 3."""
+"""MAG validation, m-separation and inducing paths for IOD."""
 
-import math
 from itertools import combinations
 
 NONE, TAIL, ARROW, CIRCLE = 0, 1, 2, 3
@@ -27,17 +26,6 @@ class MAGView:
             for x in self.nodes:
                 if k in self.anc[x]:
                     self.anc[x].update(self.anc[k])
-
-    def paths(self, x, y):
-        def visit(u, path, seen):
-            if u == y:
-                yield path
-                return
-            for v in self.adj[u]:
-                if v not in seen:
-                    yield from visit(v, (*path, v), seen | {v})
-
-        yield from visit(x, (x,), {x})
 
     def collider(self, a, b, c):
         return self.adj[b][a] == ARROW and self.adj[b][c] == ARROW
@@ -105,45 +93,6 @@ class MAGView:
         )
 
 
-def m_separated(graph, x, y, z=()):
-    return MAGView(graph).m_separated(x, y, z)
-
-
-def inducing_path(graph, x, y, latent=()):
-    return MAGView(graph).inducing_path(x, y, latent)
-
-
-def is_mag(graph):
-    return MAGView(graph).is_mag()
-
-
-def ci_queries(nodes):
-    nodes = tuple(sorted(nodes))
-    for x, y in combinations(nodes, 2):
-        rest = [v for v in nodes if v not in (x, y)]
-        for k in range(len(rest) + 1):
-            for z in combinations(rest, k):
-                yield x, y, z
-
-
-def observed_facts(data, ci):
-    queries = sorted({q for vs in data.variable_sets for q in ci_queries(vs)})
-    return {
-        q: r.status.value == "independent"
-        for q in queries
-        if (r := ci.test(*q)).status.value != "unknown"
-    }
-
-
-def violations(graph, facts):
-    view = MAGView(graph)
-    return [
-        (q, expected)
-        for q, expected in facts.items()
-        if view.m_separated(*q) != expected
-    ]
-
-
 def stage1_violations(graph, stage1):
     view = MAGView(graph)
     sep = [
@@ -157,62 +106,3 @@ def stage1_violations(graph, stage1):
         if view.inducing_path(x, y, set(view.nodes) - set(obs)) is None
     ]
     return {"sepsets": sep, "inducing_paths": ip}
-
-
-def dag_to_mixed(dag, graph_cls):
-    g = graph_cls(dag.nodes)
-    for x, y in dag.edges():
-        g.add_edge(x, y, TAIL, ARROW)
-    return g
-
-
-def _scores(truth, pred):
-    tp = len(truth & pred)
-    fp = len(pred - truth)
-    fn = len(truth - pred)
-    return {
-        "tp": tp,
-        "fp": fp,
-        "fn": fn,
-        "precision": tp / (tp + fp) if tp + fp else math.nan,
-        "recall": tp / (tp + fn) if tp + fn else math.nan,
-        "f1": 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else math.nan,
-    }
-
-
-def structural_metrics(truth, pred):
-    """Both graphs must have the same nodes and comparable graph representation.
-
-    Endpoint metrics compare literal labels; no DAG-to-PAG conversion is done here.
-    """
-    if set(truth.nodes) != set(pred.nodes):
-        raise ValueError("Different node sets")
-    ts = {tuple(sorted(p)) for p in truth.edges()}
-    ps = {tuple(sorted(p)) for p in pred.edges()}
-    sk = _scores(ts, ps)
-    out = {f"adj_{k}": v for k, v in sk.items()}
-    n = len(truth.nodes)
-    out["adj_tn"] = n * (n - 1) // 2 - len(ts | ps)
-    out["adj_shd"] = sk["fp"] + sk["fn"]
-    out["endpoint_shd"] = 2 * out["adj_shd"] + sum(
-        truth.endpoint(a, b) != pred.endpoint(a, b)
-        for x, y in ts & ps
-        for a, b in [(x, y), (y, x)]
-    )
-    for mark, label in [(ARROW, "arrow"), (TAIL, "tail")]:
-
-        def endpoints(g, *, mark=mark):
-            return {
-                (a, b)
-                for x, y in g.edges()
-                for a, b in [(x, y), (y, x)]
-                if g.endpoint(a, b) == mark
-            }
-
-        out.update(
-            {
-                f"{label}_{k}": v
-                for k, v in _scores(endpoints(truth), endpoints(pred)).items()
-            }
-        )
-    return out

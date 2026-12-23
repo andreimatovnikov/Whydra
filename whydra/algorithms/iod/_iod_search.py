@@ -8,7 +8,7 @@ def key(x, y):
 
 
 def poss_sep(graph, x, y, tick=lambda: None):
-    """Exact prefix search for the v0.2 PossSep definition."""
+    """Find possible separators by extending eligible path prefixes."""
     adj: dict[str, set[str]] = {v: set() for v in graph.nodes}
     for a, b in graph.edges():
         adj[a].add(b)

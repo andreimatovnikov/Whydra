@@ -1,6 +1,5 @@
 """Experimental Algorithm 3, Tillman & Spirtes (2011), with Zhang (2007) R1-R10.
 
-Compatible with the MixedGraph interface in the Colab notebook. Small graphs only.
 Source: https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf, Algorithm 3.
 No claim of general correctness of this implementation or upstream Algorithm 2.
 """
@@ -19,7 +18,7 @@ from ._iod_pruning import (
     separator_types,
     skeleton_bitsets,
 )
-from ._iod_reference import ARROW, CIRCLE, TAIL, MAGView, stage1_violations, violations
+from ._iod_reference import ARROW, CIRCLE, TAIL, MAGView, stage1_violations
 from ._iod_search import key, pag_key, removable_edges
 
 
@@ -312,13 +311,9 @@ def _connected_requirements(nodes, edges, required):
     return all(find(a) == find(b) for a, b in required)
 
 
-def skeleton_candidates(
-    nodes, edges, optional, required, tick, stats, prune, sparse_first=False
-):
+def skeleton_candidates(nodes, edges, optional, required, tick, stats, prune):
     if not prune or not optional or not required:
-        for mask in product(
-            (True, False) if sparse_first else (False, True), repeat=len(optional)
-        ):
+        for mask in product((False, True), repeat=len(optional)):
             tick()
             stats["skeletons"] += 1
             yield edges - {p for p, flag in zip(optional, mask, strict=False) if flag}
@@ -338,7 +333,7 @@ def skeleton_candidates(
             yield present
             continue
         children = [(i + 1, present - {optional[i]}), (i + 1, present)]
-        stack.extend(reversed(children) if sparse_first else children)
+        stack.extend(children)
 
 
 def collider_candidates(h, triples, fixed, poss, tick, stats, prune):
@@ -396,16 +391,12 @@ def iod_algorithm3(
     max_nodes=8,
     max_states=1_000_000,
     timeout_seconds=120,
-    facts=None,
-    use_remedges=True,
     prune=True,
     constraint_prune=True,
-    first_only=False,
     literal_tail=False,
 ):
     """Direct PAG search; supports selection effects (as in the paper).
 
-    Optional facts adds a stronger validation criterion, not part of Algorithm 3.
     Counts search work, not the number of MAGs in a class. Raises on budget exhaustion.
     """
     start = perf_counter()
@@ -434,7 +425,7 @@ def iod_algorithm3(
             raise exc
 
     edges = {key(a, b) for a, b in g0.edges()}
-    rem = set(removable_edges(stage1, tick=tick)) if use_remedges else edges
+    rem = set(removable_edges(stage1, tick=tick))
     optional = sorted(edges & rem)
     required = {tuple(pair) for pair, obs in stage1.inducing_constraints}
     types = separator_types(stage1) if prune and constraint_prune else {}
@@ -444,14 +435,11 @@ def iod_algorithm3(
     stats["forbidden_skeleton_clauses"] = len(forbidden)
     skeletons = (
         skeleton_bitsets(
-            g0.nodes,
             edges,
             optional,
-            required,
             forbidden,
             tick,
             stats,
-            sparse_first=first_only,
         )
         if forbidden
         else skeleton_candidates(
@@ -462,7 +450,6 @@ def iod_algorithm3(
             tick,
             stats,
             prune,
-            sparse_first=first_only,
         )
     )
     for present in skeletons:
@@ -534,23 +521,11 @@ def iod_algorithm3(
                     continue
                 if any(stage1_violations(rep, stage1).values()):
                     continue
-                if facts is not None and violations(rep, facts):
-                    continue
                 out[pag_key(j)] = (
                     (j.public(graph_cls), rep.public(graph_cls))
                     if enhanced
                     else (j, rep)
                 )
-                if first_only:
-                    a, b = out[pag_key(j)]
-                    return dict(
-                        pags=[a],
-                        representatives=[b],
-                        n_pags=1,
-                        complete=False,
-                        fit_seconds=perf_counter() - start,
-                        **stats,
-                    )
     values = [out[k] for k in sorted(out)]
     return dict(
         pags=[v[0] for v in values],

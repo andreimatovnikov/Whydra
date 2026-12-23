@@ -145,9 +145,7 @@ def forbidden_edge_sets(g, types):
     return minimal
 
 
-def skeleton_bitsets(
-    nodes, edges, optional, required, forbidden, tick, stats, sparse_first=False
-):
+def skeleton_bitsets(edges, optional, forbidden, tick, stats):
     """Enumerate all subsets except monotone conflicts; use cheap bitsets.
 
     Does not prune on a quality score or ground truth. Connectivity checked
@@ -166,7 +164,7 @@ def skeleton_bitsets(
     by: list[list[int]] = [[] for _ in optional]
     for m in set(clauses):
         by[m.bit_length() - 1].append(m)
-    # Try keeping edges first, as in v0.3.4; no early stop after a witness.
+    # Visit skeletons that retain the edge first.
     stack = [(0, 0)]
     while stack:
         i, mask = stack.pop()
@@ -175,16 +173,13 @@ def skeleton_bitsets(
             stats["skeletons"] += 1
             yield mandatory | {e for j, e in enumerate(optional) if mask >> j & 1}
             continue
-        if not sparse_first:
-            stack.append((i + 1, mask))
+        stack.append((i + 1, mask))
         keep = mask | (1 << i)
         if any(keep & m == m for m in by[i]):
             stats["pruned_skeleton_constraints"] += 1
             stats["skipped_constraint_skeletons"] += 1 << (len(optional) - i - 1)
         else:
             stack.append((i + 1, keep))
-        if sparse_first:
-            stack.append((i + 1, mask))
 
 
 class SearchGraph:
