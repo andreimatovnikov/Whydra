@@ -21,7 +21,7 @@ for seed, columns in zip((1, 2, 3), ("ABC", "BCD", "CDE"), strict=True):
     e = 0.8 * d + rng.normal(size=1000)
     samples.append(pd.DataFrame(dict(A=a, B=b, C=c, D=d, E=e))[list(columns)])
 
-model = StandaloneIOD(alpha=0.05, check_consistency=True)
+model = StandaloneIOD(alpha=0.05)
 graphs = model.run(samples)
 print(model.status_, len(graphs))  # ok 28
 
@@ -47,38 +47,33 @@ The model combines eligible local p-values with Fisher's method. It returns a li
 - A search budget interruption raises `TimeoutError`. The status is `timeout` with no candidate or `partial_pag` if some were saved. In either case `graphs_` stays empty. Access `partial_graphs_` explicitly to convert saved candidates. This may require substantial memory.
 - Invalid input raises an exception. A failed fit clears previous output and sets `status_` to `error` for non-timeout errors.
 
-Defaults are eight variables, one million search states, a cooperative 120-second global search limit, and one worker. Override `max_nodes`, `max_states` and `timeout_seconds` with care. Local CI testing and consistency checks are outside that time limit. Enumeration can grow rapidly, including on small graphs. The optional homogeneous pooling mode requires comparable distributions across sites. No additional runtime dependencies are required.
+Defaults are eight variables, one million search states, a cooperative 120-second global search limit, and one worker. Override `max_nodes`, `max_states` and `timeout_seconds` with care. Local CI testing and consistency checks are outside that time limit. Enumeration can grow rapidly, including on small graphs. No additional runtime dependencies are required.
 
 ## Evidence and origin
 
-Adapted from the project's standalone IOD v0.3.6 Python handoff. The method follows [Tillman and Spirtes (2011), Algorithms 2 and 3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf). The default skeleton search uses stable deletions. The small regression uses sequential deletions.
+Adapted from the project's standalone Python IOD implementation. The method follows [Tillman and Spirtes (2011), Algorithms 2 and 3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf).
 
 Run `python -m pytest -q tests/iod/test_public_example_v035.py`. For the Bang and Didelez four-variable example, the observed sets are ABC and BCD. The only observed independence is B independent of C given A. Independent enumeration of four-node MAGs gives eight PAGs. The test compares the exact endpoint sets with pruning enabled and disabled. This fixture does not establish general correctness or reproduce the 2011 benchmark.
 
-## Replaying the 2011 pseudocode
+## Choosing a profile
 
-Use the samples above to select the paper profile explicitly.
+`StandaloneIOD()` defaults to `profile="paper_2011"`. It uses Fisher-Z,
+combines p-values with Fisher’s method, removes edges sequentially in sorted
+variable order, and runs PossSep and RemEdges without optional pruning.
+Algorithm 3 line 18 replaces a lone circle by a tail. The final MAG checks
+can reject the resulting representative.
+
+For stable edge deletion and pruning, use the optimized profile. It completes
+tail-circle edges as directed edges. Results can differ. The consistency
+check is optional in this profile.
 
 ```python
-paper = StandaloneIOD(profile="paper_2011", alpha=0.05)
-candidates = paper.run(samples)
-print(paper.diagnostics_["profile"], len(candidates))  # paper_2011 28
+optimized = StandaloneIOD(profile="optimized", check_consistency=True)
+print(len(optimized.run(samples)))  # 28
 ```
 
-This profile uses Fisher-Z and Fisher's combination of eligible p-values
-(Algorithm 1), sequential edge removal with sorted variable names and
-PossSep refinement (Algorithm 2), and RemEdges with both optional pruning
-passes disabled (Algorithm 3). The preliminary consistency check and extra
-all-CI filter are off. Conflicting options raise ValueError.
-
-For Algorithm 3 line 18 the profile replaces a lone circle by a tail when
-constructing a representative. This can produce an invalid MAG, which the
-final checks reject. The default profile instead completes tail-circle
-edges as directed edges and uses stable skeleton deletion and pruning.
-Results may differ. Both profiles retain deterministic traversal, checks
-for impossible orientations and connectivity, and the same resource limits.
-An interrupted run does not establish that the solution set is empty.
-
-This option reproduces algorithm choices, not the paper's simulation
-environment, seeds or benchmark results. For 14 variables, explicitly set
-`max_nodes=14` and plan for a potentially expensive search.
+Users of the earlier draft can select `optimized` to retain its old default
+search. Both profiles combine p-values across sites and return every accepted
+candidate. Use Whydra’s PAG metrics on each candidate. The paper profile
+specifies algorithm choices only. It does not reproduce the study’s seeds
+or benchmark results.
