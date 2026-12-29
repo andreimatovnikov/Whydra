@@ -1,6 +1,23 @@
 """Skeleton and path helpers for IOD."""
 
+from math import isfinite
+from numbers import Integral, Real
+
 from ._iod_reference import ARROW
+
+
+def validate_search_limits(max_nodes, max_states, timeout_seconds):
+    """Reject nonfinite and nonpositive budgets before any search or CI test."""
+    for name, value in (("max_nodes", max_nodes), ("max_states", max_states)):
+        if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    if (
+        isinstance(timeout_seconds, bool)
+        or not isinstance(timeout_seconds, Real)
+        or not isfinite(timeout_seconds)
+        or timeout_seconds <= 0
+    ):
+        raise ValueError("timeout_seconds must be finite and positive")
 
 
 def key(x, y):
@@ -40,7 +57,7 @@ def poss_sep(graph, x, y, tick=lambda: None):
                 return True
             nxt = adj[u] - seen
             seen.update(nxt)
-            todo.extend(nxt)
+            todo.extend(sorted(nxt, reverse=True))
         return False
 
     def visit(path, used, end):

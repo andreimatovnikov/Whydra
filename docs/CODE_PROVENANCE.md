@@ -54,6 +54,32 @@ the causal-learn copyright notice (copyright 2022 cmu-phil).
 [FCI source in causal-learn](https://github.com/py-why/causal-learn/blob/0.1.4.5/causallearn/search/ConstraintBased/FCI.py#L153-L244) &middot;
 [MIT notice](https://github.com/py-why/causal-learn/blob/0dacacf36390e3084704636bc3c36e82e35ee0cc/LICENSE)
 
+### IOD (integration of overlapping datasets)
+
+The IOD module in [PR #12](https://github.com/sb-ai-lab/Whydra/pull/12)
+is adapted from the project's standalone Python research implementation,
+revision **v0.3.6** (issue #11). The source snapshot is
+`iod_final_integration_check.zip` (2026-12-10), directory
+`iod_final_integration_check/src/`. The integration handoff
+`IOD_Whydra_Handoff.zip` (2026-12-16) includes the same seven retained
+source modules and a `SOURCE_SHA256.json` manifest. The SHA-256 digest of
+that handoff archive is
+`b02b24cfac90f92ab86b8f62f899d65e017bd6863487930c5032b0b579b4766a`.
+The initial PR integration snapshot is commit
+[`92094623`](https://github.com/andreimatovnikov/Whydra/commit/92094623a3bdda94fce598a223d1bec81a6c782a).
+
+The implementation follows [Tillman and Spirtes (2011), Algorithms 1–3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf)
+and the orientation rules cited there (Zhang). The handoff identifies no
+separate third-party source repository or third-party code license for IOD;
+it describes project-developed research code, not a port of an upstream
+software package. The contribution is intended for distribution under
+Whydra's [Apache License 2.0](../LICENSE), subject to confirmation of
+contribution rights by its author before merge. The cited publications
+are algorithmic references, not software license grants.
+
+[IOD implementation](../whydra/algorithms/iod/) &middot;
+[IOD guide](source/guides/iod.md)
+
 ### SCMGen numerical functions
 
 `truth.py` contains the coefficients and implementation of Wichura's

@@ -51,7 +51,7 @@ Defaults are eight variables, one million search states, a cooperative 120-secon
 
 ## Evidence and origin
 
-Adapted from the project's standalone Python IOD implementation. The method follows [Tillman and Spirtes (2011), Algorithms 2 and 3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf).
+Adapted from the project's standalone IOD v0.3.6 Python handoff (see `docs/CODE_PROVENANCE.md`). The method follows [Tillman and Spirtes (2011), Algorithms 2 and 3](https://proceedings.mlr.press/v15/tillman11a/tillman11a.pdf).
 
 Run `python -m pytest -q tests/iod/test_public_example_v035.py`. For the Bang and Didelez four-variable example, the observed sets are ABC and BCD. The only observed independence is B independent of C given A. Independent enumeration of four-node MAGs gives eight PAGs. The test compares the exact endpoint sets with pruning enabled and disabled. This fixture does not establish general correctness or reproduce the 2011 benchmark.
 
@@ -60,8 +60,12 @@ Run `python -m pytest -q tests/iod/test_public_example_v035.py`. For the Bang an
 `StandaloneIOD()` defaults to `profile="paper_2011"`. It uses Fisher-Z,
 combines p-values with Fisher’s method, removes edges sequentially in sorted
 variable order, and runs PossSep and RemEdges without optional pruning.
-Algorithm 3 line 18 replaces a lone circle by a tail. The final MAG checks
-can reject the resulting representative.
+Algorithm 3 line 18 first replaces a lone circle by a tail. If that
+representative fails validation, the search tries directed completion of
+tail-circle edges before discarding the candidate. Every accepted representative
+passes the same MAG, collider and local constraint checks. The fallback is
+recorded as `alternative_completions` in `diagnostics_` when used. It is an
+explicit departure from the literal pseudocode, not a proof of completeness.
 
 For stable edge deletion and pruning, use the optimized profile. It completes
 tail-circle edges as directed edges. Results can differ. The consistency

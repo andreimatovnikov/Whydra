@@ -19,7 +19,7 @@ from ._iod_pruning import (
     skeleton_bitsets,
 )
 from ._iod_reference import ARROW, CIRCLE, TAIL, MAGView, stage1_violations
-from ._iod_search import key, pag_key, removable_edges
+from ._iod_search import key, pag_key, removable_edges, validate_search_limits
 
 
 class OrientationConflict(Exception):
@@ -403,10 +403,9 @@ def iod_algorithm3(
     g0 = stage1.global_graph
     stats: Counter[str] = Counter()
     out: dict[tuple, tuple[Any, Any]] = {}
+    validate_search_limits(max_nodes, max_states, timeout_seconds)
     if len(g0.nodes) > max_nodes:
         raise ValueError("Small graph limit exceeded")
-    if max_states < 1 or timeout_seconds <= 0:
-        raise ValueError("Invalid budget")
 
     def tick():
         stats["states"] += 1
@@ -513,13 +512,29 @@ def iod_algorithm3(
                 tick()
                 if {t for t in triples if collider(j, *t)} != selected:
                     continue
-                rep = mag_representative(j, literal_tail=literal_tail)
-                if rep is None or not MAGView(rep).is_mag():
-                    stats["invalid_representatives"] += 1
-                    continue
-                if {t for t in triples if collider(rep, *t)} != selected:
-                    continue
-                if any(stage1_violations(rep, stage1).values()):
+                # A failed canonical completion need not invalidate the PAG.
+                # Try both single-circle conventions; keep the PAG unchanged.
+                completions = (literal_tail,)
+                if any(
+                    marks(j, a, b) in ((TAIL, CIRCLE), (CIRCLE, TAIL))
+                    for a, b in j.edges()
+                ):
+                    completions = (literal_tail, not literal_tail)
+                for completion in completions:
+                    if completion != literal_tail:
+                        tick()
+                    rep = mag_representative(j, literal_tail=completion)
+                    if rep is None or not MAGView(rep).is_mag():
+                        stats["invalid_representatives"] += 1
+                        continue
+                    if {t for t in triples if collider(rep, *t)} != selected:
+                        continue
+                    if any(stage1_violations(rep, stage1).values()):
+                        continue
+                    if completion != literal_tail:
+                        stats["alternative_completions"] += 1
+                    break
+                else:
                     continue
                 out[pag_key(j)] = (
                     (j.public(graph_cls), rep.public(graph_cls))

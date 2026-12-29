@@ -1,17 +1,17 @@
 """Whydra interface for IOD."""
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from itertools import combinations
 from typing import TYPE_CHECKING, Any, Literal
 
-if TYPE_CHECKING:
-    from whydra.algorithms.graph_core import GeneralGraph
 import numpy as np
 import pandas as pd
 
 from ._iod import IOD, Endpoint, MixedGraph, fisher_z_test
+from ._iod_search import validate_search_limits
+
+if TYPE_CHECKING:
+    from whydra.algorithms.graph_core import GeneralGraph
 
 
 def _names(names):
@@ -94,8 +94,13 @@ class WhydraLocalCI:
         key = id(df)
         if key not in self._tests:
             index = {n: i for i, n in enumerate(df.columns)}
+            values = (
+                df.to_numpy(dtype=float, copy=True, na_value=np.nan)
+                if self.method == "fisherz"
+                else df.to_numpy(copy=True)
+            )
             tester = self._factory(
-                df.to_numpy(copy=True),
+                values,
                 method=self.method,
                 strict_degenerate=True,
                 cache_size=self.cache_size,
@@ -154,6 +159,11 @@ class StandaloneIOD:
         for name in iod_options.keys() - allowed:
             raise ValueError(f"{profile} does not support {name}")
         iod_options.update(settings)
+        validate_search_limits(
+            iod_options.get("max_nodes", 8),
+            iod_options.get("max_states", 1_000_000),
+            iod_options.get("timeout_seconds", 120),
+        )
         if n_jobs != 1:
             raise NotImplementedError("Parallel full IOD not implemented")
         if ci_backend not in ("whydra", "native"):
@@ -163,7 +173,7 @@ class StandaloneIOD:
         self.alpha, self.indep_test, self.ci_backend = alpha, indep_test, ci_backend
         self.ci_cache_size, self.iod_options = ci_cache_size, dict(iod_options)
 
-    def fit(self, datasets: Sequence[pd.DataFrame]) -> StandaloneIOD:
+    def fit(self, datasets: Sequence[pd.DataFrame]) -> "StandaloneIOD":
         """Fit independent samples and reset results from any previous call."""
         self.graphs_ = []
         self.model_ = None
@@ -205,12 +215,12 @@ class StandaloneIOD:
             )
         return self
 
-    def run(self, datasets: Sequence[pd.DataFrame]) -> list[GeneralGraph]:
+    def run(self, datasets: Sequence[pd.DataFrame]) -> list["GeneralGraph"]:
         """Return all complete candidates or raise on interruption."""
         return self.fit(datasets).graphs_
 
     @property
-    def partial_graphs_(self) -> list[GeneralGraph]:
+    def partial_graphs_(self) -> list["GeneralGraph"]:
         """Convert candidates saved before interruption only on explicit request."""
         if self.model_ is None:
             return []
@@ -219,4 +229,4 @@ class StandaloneIOD:
     @property
     def pags_(self) -> list[MixedGraph]:
         """Return complete internal PAGs for diagnostics."""
-        return self.model_.pags_ if self.model_ is not None else []
+        return self.model_.pags_ if self.model_ is not None and self.status_ == "ok" else []

@@ -17,7 +17,7 @@ from scipy.stats import norm
 
 from ._iod_algorithm3 import iod_algorithm3
 from ._iod_consistency import certificates, local_mag_feasibility
-from ._iod_search import key, poss_sep
+from ._iod_search import key, poss_sep, validate_search_limits
 
 
 class Endpoint(IntEnum):
@@ -83,11 +83,17 @@ class MultiDataset:
                 not isinstance(df, pd.DataFrame)
                 or df.empty
                 or not df.columns.is_unique
-                or not all(isinstance(c, str) for c in df.columns)
+                or not all(isinstance(c, str) and c for c in df.columns)
             ):
                 raise ValueError(
-                    "Expected nonempty DataFrames with unique string columns"
+                    "Expected nonempty DataFrames with unique nonempty string columns"
                 )
+            if any(
+                not pd.api.types.is_numeric_dtype(dtype)
+                or pd.api.types.is_complex_dtype(dtype)
+                for dtype in df.dtypes
+            ) or not np.isfinite(df.to_numpy(dtype=float, na_value=np.nan)).all():
+                raise ValueError("Expected finite real numeric data")
         self.variable_sets = [set(df.columns) for df in self.datasets]
         self.variables = sorted(set().union(*self.variable_sets))
         self.variable_set = set(self.variables)
@@ -106,15 +112,22 @@ def fisher_z_test(df, x, y, z=()):
     n = len(a)
     if n <= len(z) + 3 or not np.isfinite(a).all():
         raise ValueError("Insufficient or nonfinite data")
-    xy = a[:, :2]
-    if z:
-        design = np.column_stack([np.ones(n), a[:, 2:]])
-        if np.linalg.matrix_rank(design) < design.shape[1]:
-            raise ValueError("Singular conditioning set")
-        xy = xy - design @ np.linalg.lstsq(design, xy, rcond=None)[0]
-    if np.any(np.std(xy, axis=0) < 1e-12):
-        raise ValueError("Degenerate residual variance")
-    r = np.clip(np.corrcoef(xy.T)[0, 1], -1 + 1e-15, 1 - 1e-15)
+    # Normalize before centering to avoid an absolute residual-variance cutoff.
+    scale = np.max(np.abs(a), axis=0)
+    if np.any(scale == 0):
+        raise ValueError("Degenerate column variance")
+    a = a / scale
+    centered = a - a.mean(axis=0)
+    norms = np.linalg.norm(centered, axis=0)
+    if np.any(norms == 0):
+        raise ValueError("Degenerate column variance")
+    standardized = centered / norms
+    corr = standardized.T @ standardized
+    eigenvalues = np.linalg.eigvalsh(corr)
+    if eigenvalues[0] <= eigenvalues[-1] * 1e-12:
+        raise ValueError("Fisher-Z correlation submatrix is singular or ill-conditioned")
+    inv = np.linalg.inv(corr)
+    r = np.clip(-inv[0, 1] / np.sqrt(inv[0, 0] * inv[1, 1]), -0.9999999, 0.9999999)
     return float(2 * norm.sf(abs(np.sqrt(n - len(z) - 3) * np.arctanh(r))))
 
 
@@ -294,6 +307,7 @@ class IOD:
         constraint_prune=True,
         literal_tail=False,
     ):
+        validate_search_limits(max_nodes, max_states, timeout_seconds)
         if stage2_mode not in ("stable", "sequential"):
             raise ValueError("Invalid stage2_mode")
         self.stage2_mode = stage2_mode

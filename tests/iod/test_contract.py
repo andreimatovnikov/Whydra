@@ -1,5 +1,6 @@
 """Whydra integration status contract, using the previously exercised demo fixture."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -68,7 +69,17 @@ def test_partial_results_are_separate_and_reset():
 
 @pytest.mark.parametrize(
     ("opts", "error"),
-    [({"ci_backend": "bogus"}, ValueError), ({"n_jobs": 2}, NotImplementedError)],
+    [
+        ({"ci_backend": "bogus"}, ValueError),
+        ({"n_jobs": 2}, NotImplementedError),
+        *[
+            ({name: value}, ValueError)
+            for name in ("max_nodes", "max_states", "timeout_seconds")
+            for value in (np.nan, np.inf, -np.inf, 0, -1, True)
+        ],
+        ({"max_nodes": 2.5}, ValueError),
+        ({"max_states": 2.5}, ValueError),
+    ],
 )
 def test_bad_options(opts, error):
     with pytest.raises(error):
