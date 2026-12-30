@@ -88,11 +88,14 @@ class MultiDataset:
                 raise ValueError(
                     "Expected nonempty DataFrames with unique nonempty string columns"
                 )
-            if any(
-                not pd.api.types.is_numeric_dtype(dtype)
-                or pd.api.types.is_complex_dtype(dtype)
-                for dtype in df.dtypes
-            ) or not np.isfinite(df.to_numpy(dtype=float, na_value=np.nan)).all():
+            if (
+                any(
+                    not pd.api.types.is_numeric_dtype(dtype)
+                    or pd.api.types.is_complex_dtype(dtype)
+                    for dtype in df.dtypes
+                )
+                or not np.isfinite(df.to_numpy(dtype=float, na_value=np.nan)).all()
+            ):
                 raise ValueError("Expected finite real numeric data")
         self.variable_sets = [set(df.columns) for df in self.datasets]
         self.variables = sorted(set().union(*self.variable_sets))
@@ -125,7 +128,9 @@ def fisher_z_test(df, x, y, z=()):
     corr = standardized.T @ standardized
     eigenvalues = np.linalg.eigvalsh(corr)
     if eigenvalues[0] <= eigenvalues[-1] * 1e-12:
-        raise ValueError("Fisher-Z correlation submatrix is singular or ill-conditioned")
+        raise ValueError(
+            "Fisher-Z correlation submatrix is singular or ill-conditioned"
+        )
     inv = np.linalg.inv(corr)
     r = np.clip(-inv[0, 1] / np.sqrt(inv[0, 0] * inv[1, 1]), -0.9999999, 0.9999999)
     return float(2 * norm.sf(abs(np.sqrt(n - len(z) - 3) * np.arctanh(r))))

@@ -229,4 +229,8 @@ class StandaloneIOD:
     @property
     def pags_(self) -> list[MixedGraph]:
         """Return complete internal PAGs for diagnostics."""
-        return self.model_.pags_ if self.model_ is not None and self.status_ == "ok" else []
+        return (
+            self.model_.pags_
+            if self.model_ is not None and self.status_ == "ok"
+            else []
+        )
