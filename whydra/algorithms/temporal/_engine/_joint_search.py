@@ -426,7 +426,7 @@ class JointSearch:
         present = graph != ""
         minimum = {
             j: {
-                (int(i), -int(lag)): np.inf
+                (i, -lag): np.inf
                 for i, lag in zip(*np.nonzero(present[:, j, :]), strict=False)
             }
             for j in range(self.N)
