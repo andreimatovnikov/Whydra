@@ -846,24 +846,24 @@ class DagGNN(CausalAlgorithm):
     ) -> GeneralGraph:
         """Run the configured algorithm on ``data`` and return its graph."""
         # Infer the data type from the independence test.
-        data = np.asarray(data)
+        array = np.asarray(data)
         if self.indep_test in ("chisq", "gsq"):
             data_type = "discrete"
             # Discrete data must be integers.
-            data = data.astype(int)
+            array = array.astype(int)
         else:  # fisherz, parcorr, etc.
             data_type = "continuous"
             # Normalize continuous data.
-            data_mean = np.mean(data, axis=0)
-            data_std = np.std(data, axis=0)
+            data_mean = np.mean(array, axis=0)
+            data_std = np.std(array, axis=0)
             data_std[data_std == 0] = 1.0
-            data = (data - data_mean) / data_std
+            array = (array - data_mean) / data_std
 
-        actual_batch_size = min(self.batch_size, data.shape[0])
+        actual_batch_size = min(self.batch_size, array.shape[0])
 
         assert dagnn_runner is not None
         adj_matrix = dagnn_runner.train_dag_gnn(
-            data,
+            array,
             data_type=data_type,
             epochs=self.epochs,
             batch_size=actual_batch_size,
@@ -874,7 +874,7 @@ class DagGNN(CausalAlgorithm):
             **self.runner_kwargs,
         )
 
-        return self._matrix_to_graph(adj_matrix, data.shape[1])
+        return self._matrix_to_graph(adj_matrix, array.shape[1])
 
     def _matrix_to_graph(self, matrix, n_nodes):
         node_names = default_node_names(n_nodes)

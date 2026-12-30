@@ -269,6 +269,7 @@ def _expect_g_eps(g, sd_eps: float, heavy_tails: bool) -> np.ndarray:
     ):
         v = w * eps * g(np.sqrt(2.0) * x)
         acc = v if acc is None else acc + v
+    assert acc is not None
     return acc * (_INV_SQRT_PI * sd_eps)
 
 
@@ -286,6 +287,7 @@ def expect_normal(fn, sigma) -> np.ndarray:
     for x, w in zip(_GH_NODES, _GH_WEIGHTS, strict=False):
         v = fn(np.sqrt(2.0) * sigma * x)
         acc = w * v if acc is None else acc + w * v
+    assert acc is not None
     return acc * _INV_SQRT_PI
 
 
@@ -297,6 +299,8 @@ def expect_normal_moments(fn, sigma) -> tuple[np.ndarray, np.ndarray]:
         v = fn(np.sqrt(2.0) * sigma * x)
         m1 = w * v if m1 is None else m1 + w * v
         m2 = w * v * v if m2 is None else m2 + w * v * v
+    assert m1 is not None
+    assert m2 is not None
     mean = m1 * _INV_SQRT_PI
     var = np.maximum(m2 * _INV_SQRT_PI - mean * mean, 0.0)
     return mean, var
@@ -321,6 +325,8 @@ def expect_normal2_moments(fn, sigma1, sigma2) -> tuple[np.ndarray, np.ndarray]:
                 w = wx * wy
                 m1 = w * v if m1 is None else m1 + w * v
                 m2 = w * v * v if m2 is None else m2 + w * v * v
+        assert m1 is not None
+        assert m2 is not None
         mean = m1 * _INV_SQRT_PI**2
         return mean, np.maximum(m2 * _INV_SQRT_PI**2 - mean * mean, 0.0)
     if a1:

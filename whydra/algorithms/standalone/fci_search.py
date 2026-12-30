@@ -28,8 +28,8 @@ def unshielded_triples(graph, *, callback_order=False):
     if callback_order:
         sources, centers = np.nonzero(graph)
         for position in np.argsort(centers):
-            incoming_by_center.setdefault(centers[position], []).append(
-                sources[position]
+            incoming_by_center.setdefault(int(centers[position]), []).append(
+                int(sources[position])
             )
 
     for middle, row in enumerate(graph):
