@@ -82,7 +82,7 @@ class PCMCIPlusPipeline(JointSearch):
         if (
             isinstance(pc_alpha, (bool, np.bool_))
             or not np.isscalar(pc_alpha)
-            or not np.isfinite(pc_alpha)
+            or not np.isfinite(cast("float", pc_alpha))
             or not 0 <= cast("float", pc_alpha) <= 1
         ):
             msg = "pc_alpha must be a finite number in [0, 1]"

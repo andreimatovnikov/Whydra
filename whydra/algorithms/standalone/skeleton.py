@@ -1174,7 +1174,7 @@ class SkeletonDiscovery:
             # nbrs = self.cg.neighbors(x)
 
             if len(nbrs) >= depth:
-                for S in combinations(nbrs, depth):
+                for S in combinations(nbrs.tolist(), depth):
                     pval = self.cg.ci_test(x, y, S)
                     self.cg.pMax[x, y] = max(self.cg.pMax[x, y], pval)
 

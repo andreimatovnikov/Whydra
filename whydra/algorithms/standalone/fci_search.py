@@ -24,11 +24,11 @@ def unshielded_triples(graph, *, callback_order=False):
     CI callbacks can observe the order of ties within a center. Their public
     schedule uses NumPy's column sort on the row-major sequence of edges.
     """
-    incoming_by_center: dict[int, list[int]] = {}
+    incoming_by_center: dict[int, list[np.intp]] = {}
     if callback_order:
         sources, centers = np.nonzero(graph)
         for position in np.argsort(centers):
-            incoming_by_center.setdefault(centers[position], []).append(
+            incoming_by_center.setdefault(int(centers[position]), []).append(
                 sources[position]
             )
 

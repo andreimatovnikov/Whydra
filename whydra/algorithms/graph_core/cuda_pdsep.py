@@ -67,9 +67,7 @@ def sepset_csr_to_dict(S: np.ndarray, ranges: np.ndarray, p: int) -> dict:
     ranges = np.asarray(ranges, dtype=np.int64)
     sepset = {}
     nz = np.argwhere(ranges[:, :, 0] >= 0)
-    for i, j in nz:
-        i = int(i)
-        j = int(j)
+    for i, j in nz.tolist():
         if i == j:
             continue
         start = int(ranges[i, j, 0])

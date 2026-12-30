@@ -857,7 +857,7 @@ class DagGNN(CausalAlgorithm):
             data_mean = np.mean(data, axis=0)
             data_std = np.std(data, axis=0)
             data_std[data_std == 0] = 1.0
-            data = (data - data_mean) / data_std
+            data = np.asarray((data - data_mean) / data_std)
 
         actual_batch_size = min(self.batch_size, data.shape[0])
 
