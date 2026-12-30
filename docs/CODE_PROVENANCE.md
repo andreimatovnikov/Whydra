@@ -77,8 +77,8 @@ Whydra's [Apache License 2.0](../LICENSE), subject to confirmation of
 contribution rights by its author before merge. The cited publications
 are algorithmic references, not software license grants.
 
-[IOD implementation](../whydra/algorithms/iod/) &middot;
-[IOD guide](source/guides/iod.md)
+[Reviewed IOD implementation](https://github.com/andreimatovnikov/Whydra/tree/b390c1d9330bbb742bbbc09a9cb5f5df20c13f3c/whydra/algorithms/iod) &middot;
+[Reviewed IOD guide](https://github.com/andreimatovnikov/Whydra/blob/b390c1d9330bbb742bbbc09a9cb5f5df20c13f3c/docs/source/guides/iod.md)
 
 ### SCMGen numerical functions
 

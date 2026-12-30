@@ -48,7 +48,7 @@ class MixedGraph:
         self.matrix[i, j] = self.matrix[j, i] = 0
 
     def endpoint(self, x, y):
-        return Endpoint(self.matrix[self.index[x], self.index[y]])
+        return Endpoint(int(self.matrix[self.index[x], self.index[y]]))
 
     def adjacent(self, x, y):
         return bool(self.endpoint(x, y))

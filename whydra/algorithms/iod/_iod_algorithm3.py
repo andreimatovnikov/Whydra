@@ -514,7 +514,7 @@ def iod_algorithm3(
                     continue
                 # A failed canonical completion need not invalidate the PAG.
                 # Try both single-circle conventions; keep the PAG unchanged.
-                completions = (literal_tail,)
+                completions: tuple[bool, ...] = (literal_tail,)
                 if any(
                     marks(j, a, b) in ((TAIL, CIRCLE), (CIRCLE, TAIL))
                     for a, b in j.edges()

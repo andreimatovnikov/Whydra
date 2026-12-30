@@ -89,14 +89,16 @@ print(json.dumps([r['complete'], r['states'], [pag_key(g) for g in r['pags']]]))
     ]
     assert results[0] == results[1] == results[2]
     complete, states, candidates = results[0]
-    assert complete and states <= 1042 and len(candidates) == 6
+    assert complete
+    assert states <= 1042
+    assert len(candidates) == 6
 
 
 @pytest.mark.parametrize("backend", ["native", "whydra"])
 def test_fisher_backend_singular_and_scaled(backend):
     model = StandaloneIOD(ci_backend=backend)
     identical = pd.DataFrame({"A": range(10), "B": range(10)})
-    with pytest.raises(ValueError, match="singular|ill-conditioned"):
+    with pytest.raises(ValueError, match=r"singular|ill-conditioned"):
         model.run([identical])
     frames = split_frames(demo_frames()[1], ["ABC", "BCD", "CDE"])
     model.run(frames)
@@ -112,15 +114,18 @@ def test_native_fisher_scale_and_singularity():
     for z in ((), ("C",)):
         p = fisher_z_test(frame, "A", "B", z)
         assert fisher_z_test(frame * 1e-14, "A", "B", z) == pytest.approx(p)
-        with pytest.raises(ValueError, match="singular|ill-conditioned"):
+        with pytest.raises(ValueError, match=r"singular|ill-conditioned"):
             fisher_z_test(frame.assign(B=frame.A), "A", "B", z)
 
 
 def test_native_core_scaled_demo():
     frames = split_frames(demo_frames()[1], ["ABC", "BCD", "CDE"])
-    opts = dict(
-        stage2_mode="sequential", prune=False, constraint_prune=False, literal_tail=True
-    )
+    opts = {
+        "stage2_mode": "sequential",
+        "prune": False,
+        "constraint_prune": False,
+        "literal_tail": True,
+    }
     model = IOD(**opts).fit(frames)
     expected = {pag_key(g) for g in model.pags_}
     model.fit([df * 1e-14 for df in frames])
@@ -141,9 +146,11 @@ def test_native_core_scaled_demo():
 )
 def test_invalid_data_before_search(backend, frame):
     model = StandaloneIOD(ci_backend=backend)
-    with pytest.raises(ValueError, match="finite real numeric|unique nonempty string"):
+    with pytest.raises(ValueError, match=r"finite real numeric|unique nonempty string"):
         model.run([frame])
     assert model.status_ == "error"
-    assert not model.graphs_ and not model.pags_ and not model.partial_graphs_
+    assert not model.graphs_
+    assert not model.pags_
+    assert not model.partial_graphs_
     assert model.diagnostics_["ci_calls"] == 0
     assert model.diagnostics_["failed_phase"] == "input"
